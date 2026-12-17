@@ -57,6 +57,27 @@
       "addLabels": [
         "major update"
       ]
+    },
+    {
+      "description": "setup-java in ci.yml installs the JDK the build runs on. Renovate's java-version datasource has no release dates, so under minimumReleaseAgeBehaviour timestamp-required its updates would stay pending forever. Look the JDK up through the temurin-21 custom datasource instead. The versioning reads Adoptium's names, such as 21.0.13+100000002.0.LTS for 21.0.13.1+2, and compares their build numbers. setup-java takes a version only, so there is no digest to pin.",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchPackageNames": [
+        "java-jdk"
+      ],
+      "overrideDatasource": "custom.temurin-21",
+      "pinDigests": false,
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\+(?<build>\\d+)(?:\\.0\\.LTS)?$"
     }
-  ]
+  ],
+  "customDatasources": {
+    "temurin-21": {
+      "description": "Adoptium's dated GA builds of Temurin 21. A newer feature release for the build JDK is a decision rather than an update, so it is left out.",
+      "defaultRegistryUrlTemplate": "https://api.adoptium.net/v3/assets/version/%5B21,22%29?architecture=x64&image_type=jdk&jvm_impl=hotspot&os=linux&page_size=50&vendor=eclipse&release_type=ga",
+      "transformTemplates": [
+        "{\"releases\": [$.{\"version\": version_data.semver, \"releaseTimestamp\": timestamp}]}"
+      ]
+    }
+  }
 }
