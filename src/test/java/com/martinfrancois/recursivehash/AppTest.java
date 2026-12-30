@@ -1,13 +1,16 @@
 package com.martinfrancois.recursivehash;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import com.google.common.hash.Hashing;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.PrintStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -52,6 +55,35 @@ class AppTest {
                 bravo.getParent() + "\tbravo.ARW\t" + SHA256_BRAVO);
         assertEquals(expected.stream().sorted().collect(Collectors.toList()),
                 lines.stream().sorted().collect(Collectors.toList()));
+    }
+
+    @Test
+    void runWithoutArgumentsPrintsUsageAndDoesNotCreateHashes() throws IOException {
+        Path output = Path.of(App.OUTPUT_FILE);
+        Files.deleteIfExists(output);
+        ByteArrayOutputStream err = new ByteArrayOutputStream();
+
+        int exitCode = App.run(new String[] {}, new PrintStream(err, true, StandardCharsets.UTF_8));
+
+        assertEquals(2, exitCode);
+        assertEquals(App.USAGE + System.lineSeparator(), err.toString(StandardCharsets.UTF_8));
+        assertFalse(Files.exists(output));
+    }
+
+    @Test
+    void runWithExtraArgumentsPrintsUsageAndDoesNotOverwriteHashes() throws IOException {
+        Path output = Path.of(App.OUTPUT_FILE);
+        Files.writeString(output, "kept\n");
+        ByteArrayOutputStream err = new ByteArrayOutputStream();
+
+        int exitCode = App.run(
+                new String[] {"examples/photos", "/nonexistent/second/path"},
+                new PrintStream(err, true, StandardCharsets.UTF_8));
+
+        assertEquals(2, exitCode);
+        assertEquals(App.USAGE + System.lineSeparator(), err.toString(StandardCharsets.UTF_8));
+        assertEquals("kept\n", Files.readString(output, StandardCharsets.UTF_8));
+        Files.delete(output);
     }
 
     @Test
