@@ -46,6 +46,7 @@ public class App {
     }
 
     private static String formatHash(Path path) {
-        return path.getParent().toString() + "\t" + path.getFileName().toString() + "\t" + HashFile.getHash(path);
+        Path parent = path.getParent();
+        return (parent == null ? "." : parent) + "\t" + path.getFileName() + "\t" + HashFile.getHash(path);
     }
 }

@@ -26,6 +26,8 @@ import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class AppTest {
 
@@ -137,6 +139,14 @@ class AppTest {
         return count;
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"alpha.arw", ""})
+    void usesDotForFilesInTheWorkingDirectory(String input, @TempDir Path dir) throws Exception {
+        Files.writeString(dir.resolve("alpha.arw"), "alpha\n");
+
+        assertEquals(List.of(".\talpha.arw\t" + SHA256_ALPHA), runInDirectory(dir, input));
+    }
+
     @Test
     @EnabledOnOs({OS.LINUX, OS.MAC})
     void skipsFifoAndKeepsSymlinksToRegularFiles(@TempDir Path dir) throws Exception {
@@ -165,20 +175,24 @@ class AppTest {
                     .map(AppTest::alphaRow)
                     .toList();
         }
+        List<String> lines = runInDirectory(dir, photos.toString());
+        assertEquals(2, expected.size());
+        assertEquals(expected, lines, "hashing must retain traversal encounter order");
+    }
+
+    private static List<String> runInDirectory(Path dir, String input) throws Exception {
         String classpath = Path.of(App.class.getProtectionDomain().getCodeSource().getLocation().toURI())
                 + File.pathSeparator
                 + Path.of(Hashing.class.getProtectionDomain().getCodeSource().getLocation().toURI());
         Process process = new ProcessBuilder(
                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-                "-cp", classpath, App.class.getName(), photos.toString())
+                "-cp", classpath, App.class.getName(), input)
                 .directory(dir.toFile()).redirectErrorStream(true)
                 .redirectOutput(dir.resolve("process.log").toFile()).start();
         try {
-            assertTrue(process.waitFor(5, TimeUnit.SECONDS), "hashing blocked on a special file");
+            assertTrue(process.waitFor(5, TimeUnit.SECONDS), "hashing did not finish");
             assertEquals(0, process.exitValue(), Files.readString(dir.resolve("process.log")));
-            List<String> lines = Files.readAllLines(dir.resolve(App.OUTPUT_FILE));
-            assertEquals(2, expected.size());
-            assertEquals(expected, lines, "hashing must retain traversal encounter order");
+            return Files.readAllLines(dir.resolve(App.OUTPUT_FILE));
         } finally {
             process.destroyForcibly();
             assertTrue(process.waitFor(5, TimeUnit.SECONDS), "child process did not stop");
